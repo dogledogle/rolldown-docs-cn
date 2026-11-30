@@ -2,7 +2,7 @@
 
 ## 概述
 
-`experimental.nativeMagicString` 是一项优化功能，它使用原生 Rust 版本替代基于 JavaScript 的 MagicString 实现，让 source map 可以在后台线程中生成，从而提升性能。
+原生 MagicString 是一项优化功能，它使用原生 Rust 版本替代基于 JavaScript 的 MagicString 实现，让 source map 可以在后台线程中生成，从而提升性能。
 
 ## 什么是 MagicString？
 
@@ -35,7 +35,7 @@ Rolldown 的原生 MagicString 实现使用 Rust 重写核心功能，带来了�
 
 ## 工作原理
 
-启用 `experimental.nativeMagicString` 后，Rolldown 会调整转换流水线。下图展示了两种架构之间的区别：
+下图展示了两种架构之间的区别：
 
 ::: info
 为了便于理解，图中简化了部分技术细节。原生 MagicString 实现会通过转换钩子的 `meta` 参数提供一个 `magicString` 对象，插件可以像使用 JavaScript 版本一样使用它。
@@ -124,7 +124,7 @@ MagicString 初始时包含一个文本片段。一次编辑可以拆分一个�
 
 当 Rolldown 组合映射时，一个位置会解析到其所在行中位于该位置或其之前的最后一个分段。如果该位置位于其所在行的第一个分段之前，则会解析到该第一个分段。如果其所在行没有任何分段，则该位置没有映射。
 
-要使用不同的分辨率，请在创建 MagicString 时传入 `hires` 选项。`meta.magicString` 不提供选项，因为它由 Rolldown 创建，所以请基于 `code` 创建自己的实例。使用该选项后，在启用 `experimental.nativeMagicString` 和 source map 时，Rolldown 仍会在后台线程中生成 `transform` 映射。
+要使用不同的分辨率，请在创建 MagicString 时传入 `hires` 选项。`meta.magicString` 不提供选项，因为它由 Rolldown 创建，所以请基于 `code` 创建自己的实例。使用该选项后，在启用 source map 时，Rolldown 仍会在后台线程中生成 `transform` 映射。
 
 也可以随 MagicString 返回你自己的映射，例如 `{ code: magicString, map: magicString.generateMap({ hires: 'boundary' }) }`。这样 Rolldown 会使用你的映射，不再生成映射，但你的钩子会在 JS 线程上生成该映射。`map: null` 告诉 Rolldown 这一步没有移动代码，因此 Rolldown 不会为它生成映射。如果这一步移动了代码，输出 source map 会指向错误的位置。
 
@@ -158,9 +158,6 @@ MagicString 初始时包含一个文本片段。一次编辑可以拆分一个�
 import { defineConfig } from 'rolldown';
 
 export default defineConfig({
-  experimental: {
-    nativeMagicString: true,
-  },
   output: {
     sourcemap: true,
   },
@@ -271,9 +268,6 @@ function createTransform() {
 
 ```javascript [rolldown.config.js]
 export default {
-  experimental: {
-    nativeMagicString: true,
-  },
   output: {
     sourcemap: true, // 生成 source map 时必需
   },
@@ -318,6 +312,6 @@ transform(code, id, meta) {
 
 ## 总结
 
-`experimental.nativeMagicString` 利用 Rust 在代码转换任务中的效率，为 Rolldown 带来了显著的性能优化。尽管使用时需要考虑兼容性，但它所带来的性能收益使其非常适合大型项目和性能敏感的构建流程。
+原生 MagicString 功能利用 Rust 在代码转换任务中的效率，为 Rolldown 带来了显著的性能优化。尽管使用时需要考虑兼容性，但它所带来的性能收益使其非常适合大型项目和性能敏感的构建流程。
 
 作为一项实验性功能，建议在生产工作流中采用之前，先在开发环境中进行充分测试。Rolldown 团队正在积极开发此功能，社区反馈对其持续改进非常宝贵。
