@@ -263,8 +263,18 @@ Rolldown 会将整个公共代码块包装在一个工厂函数中，因此其�
 
 - 被内联的模块会出现在每个包含其副本的代码块的 [`moduleIds`](/reference/Interface.RenderedChunk#moduleids) 和 [`modules`](/reference/Interface.RenderedChunk#modules) 中。CSS 提取插件和 SSR manifest 插件必须考虑模块属于多个代码块的情况。
 
-  ::: info Vite
-  对于 Vite 构建，请将以下 `exclude` 匹配器添加到 `experimentalInlineCommonChunks` 中，以避免 CSS 在多个输出样式表中重复：
+  ::: tip Vite
+  对于应用构建，Vite 默认启用 `build.cssCodeSplit`。
+  启用 CSS 拆分后，Vite 会把内联公共代码块的 CSS 放入每个包含其代码的代码块的样式中。
+  这些副本会取代公共代码块自身的样式表。
+  Vite 8.4.1 及更高版本会将这部分 CSS 计入 `maxSize`。
+
+  请确保你的样式不依赖于规则顺序。
+  共享规则的后一份副本可能会覆盖较早样式表中优先级相同的规则。
+  对于任何应当覆盖共享样式的规则，请使用更具体的选择器。
+
+  如果你的样式依赖于规则顺序，请在 `experimentalInlineCommonChunks` 中使用 `exclude`，将包含样式的公共代码块单独保留。
+  请匹配 Vite 处理的所有样式扩展名，包括预处理器文件。
 
   ```js
   exclude: /\.(css|scss|sass|less|styl|stylus|pcss|postcss|sss)(\?|$)/,
