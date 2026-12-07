@@ -108,7 +108,7 @@ export default defineConfig({
 ```text [entry.md]
 Build 843.6 ms · output 1.8 MB · 20014 modules (10002 external) / 1 chunk / 1 asset / 4 packages · browser / es · build #1
 
-9 plugin hooks did no work in any call — a hook filter would skip those calls (`timing.md`, "Hooks that did no work")
+1 JavaScript plugin hook returned nothing in at least 9 of 10 calls — check whether a hook filter can skip those calls (`timing.md`, "Hooks that returned nothing")
 ```
 
 ### 在 `timing.md` 中查找原因
@@ -121,10 +121,11 @@ Build 843.6 ms · output 1.8 MB · 20014 modules (10002 external) / 1 chunk / 1 
 | `builtin:data-url`    | resolveId | 50013    | 50013 (100%) | 812.4 ms |
 | `builtin:oxc-runtime` | resolveId | 50013    | 50013 (100%) | 763.7 ms |
 
-`my-css-plugin` 在其 10012 次调用中都没有做任何工作，因此这是需要修复的钩子。有两点很重要：
+`my-css-plugin` 在其全部 10012 次调用中都原样返回了代码，因此这是需要检查的钩子。有三点很重要：
 
 - 307.99 秒远大于 843.6 毫秒的构建时间。该列是所有调用的总和。每次调用还包含等待 JavaScript 线程的时间。不要将此列理解为构建时间。
-- `builtin:*` 钩子在 Rust 中运行，因此它们的空操作调用开销很小。
+- 内置钩子在 Rust 中运行，因此它们的空操作调用开销很小。摘要行只统计 JavaScript 插件钩子，而 `timing.md` 中的“Hooks that returned nothing”表会先列出 JavaScript 插件钩子（空操作调用最多的排在前面），然后列出 Rust 插件钩子。
+- 没有返回任何内容的调用仍然可能做了工作：它可能生成文件，或记录后续钩子要使用的数据。在添加过滤器之前，请先阅读该钩子的代码。这里的钩子对任何不以 `.css` 结尾的 id 都会立即返回，因此基于该条件设置过滤器只会跳过那些什么都没做的调用。
 
 ### 在 `delta.md` 中检查结果
 
@@ -185,7 +186,7 @@ digraph {
 | 文件                | 内容                                                                                                                                    |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `entry.md`          | 构建时间、输出大小、模块数、代码块数和包数量，以及相较上一次构建的变化。                                                                |
-| `timing.md`         | 扫描和生成时间、每个钩子的插件耗时、没有做任何工作的钩子，以及插件 `transform` 钩子中最慢的模块。                                       |
+| `timing.md`         | 扫描和生成时间、每个钩子的插件耗时、没有返回任何内容的钩子，以及插件 `transform` 钩子中最慢的模块。                                       |
 | `chunks.md`         | 最大的代码块、每个代码块存在的原因，以及存在于多个代码块中的模块。                                                                      |
 | `modules.md`        | 导入类型、被导入次数最多的模块，以及多个入口共享的模块。                                                                                |
 | `packages.md`       | 最大的包、直接依赖和传递依赖，以及存在多个版本的包。                                                                                    |
@@ -195,7 +196,7 @@ digraph {
 | `module-graph.json` | 完整的模块图：每个模块及其大小、导入和保留大小。                                                                                        |
 | `chunk-graph.json`  | 每个输出代码块及其文件名、大小、入口标志和导入。                                                                                        |
 | `history.jsonl`     | 每次构建一行摘要。                                                                                                                      |
-| `AGENTS.md`         | 给读取该文件夹的编码智能体的说明。                                                                                                      |
+| `AGENTS.md`         | 给读取该文件夹的编码智能体的说明，包括为没有返回任何内容的钩子添加钩子过滤器的步骤。                                                                                                      |
 | `.state.json`       | 本次构建的数字。Rolldown 会将下一次构建与此文件比较。                                                                                   |
 
 ## 如何阅读这些数字
@@ -208,7 +209,7 @@ digraph {
 - 直接依赖包是指由 `cwd` 下、`node_modules` 之外的模块导入的包。其他所有包都是传递依赖包。Rolldown 使用导入图来判断，而不是 `package.json` 中的依赖字段。
 - 大多数列表只保留前 20 项。`module-graph.json` 包含所有模块，`chunk-graph.json` 包含所有代码块。
 - 插件耗时包含 `resolveId`、`load`、`transform` 和 `renderChunk`。每项耗时是同时运行的调用之和，因此可能远大于构建时间。`timing.md` 中的 `Transform hotspots` 表不包含 Rolldown 核心中的 TypeScript 和 JSX 转换。
-- 空操作调用是指没有做任何工作的钩子调用：`resolveId`、`load` 或 `renderChunk` 没有返回任何内容，或者 `transform` 没有返回任何内容或返回了相同代码。对于 JavaScript 插件，每次空操作调用仍然会从 Rust 跨越到 JavaScript。[钩子过滤器](/apis/plugin-api/hook-filters)会跳过该调用，报告也不会包含它。内置插件（`builtin:*`）在 Rust 中运行，因此其空操作调用开销很小。
+- 空操作调用是指没有返回任何内容的钩子调用：`resolveId`、`load` 或 `renderChunk` 没有返回任何内容，或者 `transform` 没有返回任何内容或返回了相同代码。这种调用仍然可能有副作用。例如，Vite 的 `vite:css-post` 插件会在 `renderChunk` 中为每个代码块生成 CSS 文件，然后不返回任何内容。对于 JavaScript 插件，每次空操作调用仍然会从 Rust 跨越到 JavaScript。[钩子过滤器](/apis/plugin-api/hook-filters)会跳过该调用，报告也不会包含它。用 Rust 编写的插件会跳过这次跨越，因此其空操作调用开销很小。Rolldown 会记录每个插件是否在 JavaScript 中运行，因此报告会根据插件的实现方式而非名称来区分两者。
 
 ### 保留大小 {#retained-size}
 
@@ -294,8 +295,8 @@ $ jq '.metrics["output.total_bytes"]' metrics.json
 $ jq -e '.metrics["output.total_bytes"] < 2000000' metrics.json
 true
 
-# Show the JavaScript plugin hooks in the top no-op hooks
-$ jq -r '.noopHooks[] | select(.plugin | startswith("builtin:") | not) | "\(.plugin) \(.hook) \(.noopCalls)/\(.calls)"' metrics.json
+# Show the JavaScript plugin hooks with the most no-op calls
+$ jq -r '.noopHooks[] | select(.isJs) | "\(.plugin) \(.hook) \(.noopCalls)/\(.calls)"' metrics.json
 my-css-plugin transform 10012/10012
 ```
 
@@ -306,6 +307,7 @@ my-css-plugin transform 10012/10012
 | `delta.metrics` 和 `baselineDelta.metrics`，按 id   | `prev`、`curr`、`delta`、`pct`                                                                                                                  |
 | `module-graph.json` 中的 `modules`                  | `id`、`bytes`、`retainedBytes`、`retainedModuleCount`、`idom`、`staticReachable`、`dynamicOnly`、`imports`（每项为 `[targetIndex, isDynamic]`） |
 | `chunk-graph.json` 中的 `chunks`                    | `fileName`、`name`、`bytes`、`isEntry`、`facadeModuleId`、`imports`、`dynamicImports`                                                           |
+| `metrics.json` 中的 `noopHooks`                   | `plugin`、`isJs`、`hook`、`calls`、`noopCalls`、`ratio`。JavaScript 插件钩子排在前面（`noopCalls` 最多的在前），然后是 Rust 插件钩子 |
 
 ## 限制
 
