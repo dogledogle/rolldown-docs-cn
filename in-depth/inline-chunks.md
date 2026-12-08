@@ -1,6 +1,6 @@
-# 内联公共代码块
+# 内联代码块
 
-内联公共代码块可以减少[自动代码拆分](./automatic-code-splitting.md)生成的小型公共代码块数量。Rolldown 会把这些公共代码复制到使用它们的代码块中，并移除独立的公共代码块文件。共享运行时会确保这些副本使用相同的模块状态和导出。
+Rolldown 可以将小型的[公共代码块](./automatic-code-splitting.md#公共代码块)复制到使用它们的文件中。这样，公共代码就会与导入它的文件在同一请求中加载。共享运行时会让这些副本使用相同的模块状态和导出。
 
 ## 用法 {#usage}
 
@@ -14,23 +14,42 @@ export default defineConfig({
     dir: 'dist',
     format: 'es',
     codeSplitting: {
-      experimentalInlineCommonChunks: {
-        maxSize: 10 * 1024, // < 10 KiB
+      inlineChunks: {
+        maxSize: 10 * 1024,
       },
     },
   },
 });
 ```
 
-`maxSize` 使用转换后的源代码大小，或 `load`、`transform` 钩子返回的 `declaredModuleSize`，并在渲染、代码压缩和传输压缩之前按代码块汇总。它的默认值为 `0`（禁用）；`Infinity` 表示不限制大小。
+此示例会内联小于 10 KiB 且符合条件的公共代码块。
 
-入口和手动代码块不会被内联。如果动态导入也会加载某个公共代码块，该公共代码块仍可被内联到静态导入它的代码块中；此时动态导入会加载一个仅用于注册该模块的文件（参见[使用 `import()` 加载的模块](#modules-loaded-with-import)）。只要任一模块与 [`exclude`](/reference/TypeAlias.ExperimentalInlineCommonChunksOptions#exclude) 匹配，它所在的整个公共代码块就不会被内联。
+[`maxSize`](/reference/TypeAlias.InlineChunksOptions#maxsize) 作用于公共代码块中所有模块大小之和，计算发生在渲染和代码压缩之前。如果 `load` 或 `transform` 钩子为模块返回了 `declaredModuleSize`，Rolldown 会使用该值；否则，Rolldown 会计算转换后源代码的 UTF-8 字节数。默认值 `0` 表示禁用内联；使用 `Infinity` 可以移除大小限制。
 
-内联需要满足以下条件：
+配置入口、插件生成的入口和手动代码块会保留自己的文件。通过 [`import()` 加载](#modules-loaded-with-import)的公共代码块也可以被内联。只要任一模块与 [`exclude`](/reference/TypeAlias.InlineChunksOptions#exclude) 匹配，它所在的整个公共代码块就会被单独保留。
+
+当 `maxSize` 大于 `0` 时，除非满足以下所有条件，否则构建会失败。
 
 - ESM 输出（[`output.format: 'es'`](/reference/OutputOptions.format)）。
-- [`preserveEntrySignatures: false`](/reference/InputOptions.preserveEntrySignatures)，它允许移除未使用的入口导出。
-- 启用 [`strictExecutionOrder`](/reference/OutputOptions.strictExecutionOrder)。省略该选项时，Rolldown 会自动启用它。
+- 将 [`preserveEntrySignatures`](/reference/InputOptions.preserveEntrySignatures) 显式设置为 `false`（允许 Rolldown 移除未使用的入口导出），或设置为 `'exports-only'`（保留这些导出）。
+- [`output.preserveModules`](/reference/OutputOptions.preserveModules) 和 `experimental.onDemandWrapping` 均关闭。
+- 启用 [`strictExecutionOrder`](/reference/OutputOptions.strictExecutionOrder)。
+
+如果未设置 `strictExecutionOrder`，内联会将其开启。在严格执行顺序下，如果静态导入循环到达了包含顶层 `await` 的模块，初始化过程可能会卡住。[#9548](https://github.com/rolldown/rolldown/issues/9548)
+
+使用 `'exports-only'` 时，如果入口导出了在某个公共代码块中声明的绑定，该公共代码块就会保留自己的文件；因此使用 `false` 可以让 Rolldown 内联更多代码块。React Router 框架模式使用 `'exports-only'`，该模式可与内联配合使用。
+
+## 迁移
+
+将 `output.codeSplitting.experimentalInlineCommonChunks` 重命名为 `output.codeSplitting.inlineChunks`。
+
+如果将这两个名称都设置为对象，Rolldown 会使用整个 `inlineChunks` 对象，并输出以下警告。
+
+> `output.codeSplitting.experimentalInlineCommonChunks` 已被忽略，因为已设置 `output.codeSplitting.inlineChunks`。
+
+如果设置了旧选项并将 `inlineChunks` 保留为 `undefined`，Rolldown 会使用旧对象，并输出以下警告。
+
+> `output.codeSplitting.experimentalInlineCommonChunks` 已弃用。请使用 `output.codeSplitting.inlineChunks`。
 
 ## 工作原理
 
@@ -39,7 +58,7 @@ export default defineConfig({
 1. 模块代码只会出现在一个输出代码块中。
 2. 入口只会加载从该入口可到达的应用模块。
 
-[用法](#usage)中的配置定义了三个入口：A、B 和 C。三个入口都会导入一个体积较大的库；A 和 B 还会导入一个带计数器的辅助模块：
+[用法](#usage)中的入口 A、B 和 C 都会导入同一个大型库。A 和 B 还会导入一个带计数器的辅助模块：
 
 ::: code-group
 
@@ -104,7 +123,7 @@ digraph {
 }
 ```
 
-箭头表示导入关系；图中省略了共享运行时。
+图中省略了共享运行时。
 
 ### 在副本之间共享状态
 
@@ -156,7 +175,7 @@ console.log((0, helper.inc)());
 | `__esmMin` | 使模块初始化函数只运行一次。 |
 | `__share_export` | 通过 getter 暴露导出，保留实时绑定。 |
 
-A 调用 `init_helper` 会初始化共享的 `count`，`inc()` 返回 `1`。B 获得的是同一组函数：它的初始化函数不执行任何操作，而 `inc()` 返回 `2`。
+A 调用 `init_helper` 会初始化共享的 `count`，`inc()` 返回 `1`。B 获得的是同一组函数，因此它的初始化函数不执行任何操作，而 `inc()` 返回 `2`。
 
 将注册与模块初始化分离，可以让工厂函数在使用方运行之前就可用，而模块顶层代码的执行时机由 `strictExecutionOrder` 控制。
 
@@ -164,23 +183,23 @@ A 调用 `init_helper` 会初始化共享的 `count`，`inc()` 返回 `1`。B �
 
 ### 加载与缓存
 
-从 A 注册辅助模块并不会移除嵌入 B 文件中的副本；加载 B 时仍会传输这部分代码。
-
 | 加载场景 | 独立的辅助模块代码块 | 将辅助模块内联到 A 和 B |
 | --- | --- | --- |
 | 冷加载 A | 单独加载辅助模块。 | 在 A 内加载辅助模块。 |
 | 随后加载 B | 复用已加载的辅助模块。 | 在 B 内加载另一个副本。 |
 | 加载更新后的 A；未更改的辅助模块已缓存 | 复用已缓存的辅助模块。 | 在新版 A 内再次加载辅助模块。 |
 
-为了少一次请求，复制一个小型辅助模块或许是值得的。使用 `maxSize: Infinity` 时，同样的取舍也适用于由 A、B 和 C 共享的大型库：如果它符合内联条件，加载全部三个入口会传输该库的三份副本。运行时还会增加一个共享文件和额外的执行开销。
+为了少一次请求，复制一个小型辅助模块或许是值得的。
 
-`maxSize` 衡量的是代码块的源代码大小，而不是各副本为用户会话增加的总字节数。因此，代码块更少并不保证加载更快。[`maxDuplicatedSize`](/reference/TypeAlias.ExperimentalInlineCommonChunksOptions#maxduplicatedsize) 用于限制副本体积：当某公共代码块的大小乘以其第一份之外的副本数量达到该值时，该代码块将保留为文件。其默认值为 `Infinity`；合适的取值取决于具体应用。在决定是否启用该功能或提高阈值之前，请比较你的应用在内联和不内联时初始加载及后续导航的加载耗时，并将缓存复用情况纳入考量。
+使用 `maxSize: Infinity` 时，同样的取舍也适用于由 A、B 和 C 共享的大型库：如果它符合内联条件，加载全部三个入口会传输该库的三份副本。运行时还会增加一个共享文件和额外的执行开销。
+
+多个文件可以包含符合 `maxSize` 的代码块的副本。如果某个代码块在第一份之外的各副本源代码总大小达到 [`maxDuplicatedSize`](/reference/TypeAlias.InlineChunksOptions#maxduplicatedsize)，Rolldown 就会将其单独保留。该限制的默认值为 50 KiB，使用 `Infinity` 可以移除该限制。代码块更少并不保证加载更快。在选择 `maxSize` 和 `maxDuplicatedSize` 之前，请比较内联与不内联时的初始加载及后续导航。
 
 ## 优化
 
 ### 避免不必要的副本
 
-A 和 B 各需要一个工厂函数，因为任一入口都可能先加载。现在假设两者都能动态导入 `detail.js`，而该模块也会使用辅助模块。无论哪个导入先开始，A 或 B 都已经注册了工厂函数，因此 `detail.js` 不需要再包含一份副本：
+A 和 B 各需要一个工厂函数，因为任一入口都可能先加载。在下一个示例中，两者都会动态导入 `detail.js`，而该模块也会使用辅助模块。无论哪个导入先开始，A 或 B 都已经注册了工厂函数，因此 `detail.js` 不需要再包含一份副本：
 
 ```dot
 digraph {
@@ -239,7 +258,7 @@ button.onclick = () =>
 
 无论哪份副本先注册，所有调用方都会使用这一份，因此辅助模块只会运行一次，其命名空间对象也会共享。A 不会请求该辅助模块的文件；即使 A 已经注册了该辅助模块，D 也只会在 `import()` 运行时请求它。如果每个调用该 `import()` 的文件都已注册该辅助模块，Rolldown 就不会为它生成文件。
 
-这要求将 `import()` 的目标合并到公共代码块中。如果一个模块同时也是入口，或者在某个模块使用顶层 await 的构建中存在任意 `import()` 目标，那么该目标会保留自己的文件并从公共代码块重新导出，而该公共代码块不会被内联。
+这适用于 `import()` 目标可以合并到公共代码块的情况。如果目标同时也是配置入口或插件生成的入口，它会保留自己的文件。如果任何被打包的模块使用了顶层 `await`，每个被打包的 `import()` 目标都会保留自己的文件。如果目标的代码位于公共代码块中，目标文件会重新导出它的绑定。这种重新导出会使该公共代码块保持独立。
 
 ### 让模块保持在同一作用域
 
@@ -273,7 +292,7 @@ Rolldown 会将整个公共代码块包装在一个工厂函数中，因此其�
   共享规则的后一份副本可能会覆盖较早样式表中优先级相同的规则。
   对于任何应当覆盖共享样式的规则，请使用更具体的选择器。
 
-  如果你的样式依赖于规则顺序，请在 `experimentalInlineCommonChunks` 中使用 `exclude`，将包含样式的公共代码块单独保留。
+  如果你的样式依赖于规则顺序，请在 `inlineChunks` 中使用 `exclude`，将包含样式的公共代码块单独保留。
   请匹配 Vite 处理的所有样式扩展名，包括预处理器文件。
 
   ```js
@@ -284,6 +303,6 @@ Rolldown 会将整个公共代码块包装在一个工厂函数中，因此其�
 
 - Rolldown 会为每个副本调用一次 [`resolveFileUrl`](/reference/Interface.Plugin#resolvefileurl)，并传入该副本所在代码块的 `chunkId` 和 `relativePath`。
 
-- 如果 `renderChunk` 或 `resolveFileUrl` 钩子为各副本提供了不同的值，则首次注册的副本会决定所有使用方得到的值。请对受影响的模块使用 [`exclude`](/reference/TypeAlias.ExperimentalInlineCommonChunksOptions#exclude)。
+- 如果 `renderChunk` 或 `resolveFileUrl` 钩子为各副本提供了不同的值，则首次注册的副本会决定所有使用方得到的值。请对受影响的模块使用 [`exclude`](/reference/TypeAlias.InlineChunksOptions#exclude)。
 
 更多背景信息，请参阅[设计 RFC](https://github.com/rolldown/rolldown/discussions/10693)。欢迎在[反馈 issue](https://github.com/rolldown/rolldown/issues/11040)中分享应用结果并报告缺陷。
