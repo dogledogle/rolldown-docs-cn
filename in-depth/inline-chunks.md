@@ -26,6 +26,10 @@ export default defineConfig({
 
 [`maxSize`](/reference/TypeAlias.InlineChunksOptions#maxsize) 作用于公共代码块中所有模块大小之和，计算发生在渲染和代码压缩之前。如果 `load` 或 `transform` 钩子为模块返回了 `declaredModuleSize`，Rolldown 会使用该值；否则，Rolldown 会计算转换后源代码的 UTF-8 字节数。默认值 `0` 表示禁用内联；使用 `Infinity` 可以移除大小限制。
 
+::: tip
+[配置内联代码块提示词](/prompts/inline-chunks) 会让编码智能体在多个 `maxSize` 值下构建你的项目，并根据测量结果选择一个值。
+:::
+
 配置入口、插件生成的入口和手动代码块会保留自己的文件。通过 [`import()` 加载](#modules-loaded-with-import)的公共代码块也可以被内联。只要任一模块与 [`exclude`](/reference/TypeAlias.InlineChunksOptions#exclude) 匹配，它所在的整个公共代码块就会被单独保留。
 
 当 `maxSize` 大于 `0` 时，除非满足以下所有条件，否则构建会失败。
