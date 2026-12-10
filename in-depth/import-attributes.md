@@ -72,6 +72,8 @@ import original from './logo.png';
 | `'./logo.png'` `{ size: '400' }`     | `/src/logo.png`    | `{ size: '400' }`  | `/src/logo.png?attributes=%7B%22size%22%3A%22400%22%7D`     |
 | `'./logo.png'`（无属性）             | `/src/logo.png`    | `{}`               | `/src/logo.png`（不变）                                     |
 
+承载[源阶段导入](/in-depth/source-phase-imports#plugins)所导入源代码的模块会在属性之前带有一个 `phase=source` 标记：`/src/a.wasm?phase=source&attributes=...`。其 `rawId` 不含标记，钩子会为它接收 `phase: 'source'`。
+
 ::: warning 避免使用 `?attributes`
 避免在你自己的 id 中将查询参数命名为 `attributes`。如果其值恰好符合此格式，Rolldown 和 `parseModuleId` 会将其读取为导入属性。
 :::
@@ -238,15 +240,23 @@ this.load(options: {
 使用 `rolldown/utils` 中的 `parseModuleId` 和 `stringifyModuleId` 处理这些 id：
 
 ```ts
-function parseModuleId(id: string): { rawId: string; attributes: Record<string, string> };
-function stringifyModuleId(rawId: string, attributes?: Record<string, string>): string;
+function parseModuleId(id: string): {
+  rawId: string;
+  attributes: Record<string, string>;
+  phase: 'evaluation' | 'source';
+};
+function stringifyModuleId(
+  rawId: string,
+  attributes?: Record<string, string>,
+  phase?: 'evaluation' | 'source',
+): string;
 ```
 
 ```js
 import { parseModuleId, stringifyModuleId } from 'rolldown/utils';
 
 parseModuleId('/src/a.json?attributes=%7B%22type%22%3A%22json%22%7D');
-// → { rawId: '/src/a.json', attributes: { type: 'json' } }
+// → { rawId: '/src/a.json', attributes: { type: 'json' }, phase: 'evaluation' }
 
 stringifyModuleId('/src/a.json', { type: 'json' });
 // → '/src/a.json?attributes=%7B%22type%22%3A%22json%22%7D'
