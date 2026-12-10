@@ -21,6 +21,15 @@ const sidebarForGuide: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
+    text: '提示词',
+    items: [
+      {
+        text: '配置内联代码块',
+        link: '/prompts/inline-chunks.md',
+      },
+    ],
+  },
+  {
     text: '深入理解',
     collapsed: true,
     items: [
@@ -47,6 +56,7 @@ const sidebarForGuide: DefaultTheme.SidebarItem[] = [
       { text: '原生 MagicString', link: '/in-depth/native-magic-string.md' },
       { text: '构建报告', link: '/in-depth/build-report.md' },
       { text: 'Perf Kit', link: '/in-depth/perf-kit.md' },
+      { text: '源阶段导入', link: '/in-depth/source-phase-imports.md' },
     ],
   },
   {
@@ -342,7 +352,7 @@ const config = defineConfig({
     nav: [
       {
         text: '指南',
-        activeMatch: '/(guide|in-depth|glossary)',
+        activeMatch: '/(guide|prompts|in-depth|glossary)',
         link: '/guide/getting-started.md',
       },
       { text: 'API 参考（英文）', link: 'https://rolldown.rs/reference/' },
@@ -382,6 +392,7 @@ const config = defineConfig({
     sidebar: {
       // --- Guide (includes In-Depth and Glossary as collapsed sections) ---
       '/guide/': sidebarForGuide,
+      '/prompts/': sidebarForGuide,
       '/in-depth/': sidebarForGuide,
       '/glossary/': sidebarForGuide,
       // --- Plugins ---
