@@ -30,7 +30,7 @@ export default defineConfig({
 [配置内联代码块提示词](/prompts/inline-chunks) 会让编码智能体在多个 `maxSize` 值下构建你的项目，并根据测量结果选择一个值。
 :::
 
-配置入口、插件生成的入口和手动代码块会保留自己的文件。通过 [`import()` 加载](#modules-loaded-with-import)的公共代码块也可以被内联。只要任一模块与 [`exclude`](/reference/TypeAlias.InlineChunksOptions#exclude) 匹配，它所在的整个公共代码块就会被单独保留。
+配置入口、插件生成的入口和手动代码块永远不会被内联。通过 [`import()` 加载](#modules-loaded-with-import)的公共代码块也可以被内联。只要任一模块与 [`exclude`](/reference/TypeAlias.InlineChunksOptions#exclude) 匹配，它所在的整个公共代码块就会被单独保留。
 
 当 `maxSize` 大于 `0` 时，除非满足以下所有条件，否则构建会失败。
 
@@ -40,6 +40,12 @@ export default defineConfig({
 - 启用 [`strictExecutionOrder`](/reference/OutputOptions.strictExecutionOrder)。
 
 如果未设置 `strictExecutionOrder`，内联会将其开启。在严格执行顺序下，如果静态导入循环到达了包含顶层 `await` 的模块，初始化过程可能会卡住。[#9548](https://github.com/rolldown/rolldown/issues/9548)
+
+::: info 严格执行顺序带来的额外文件
+无论是否启用内联，`strictExecutionOrder` 都可能增加文件。当另一个代码块导入某个入口的代码块时，该入口会变成一个小型门面文件，其代码会移入单独的代码块。对于配置入口和插件生成的入口，内联永远不会移除该代码块。Rolldown 运行时也可能有自己的文件。因此，与关闭 `strictExecutionOrder` 相比，构建可能产生更多文件和更多初始请求。Rolldown 团队正在努力减少 `strictExecutionOrder` 产生的这些额外文件。
+:::
+
+开启内联时，Rolldown 绝不会将运行时合并到另一个代码块中，即使单独启用 `strictExecutionOrder` 时构建会这样做。
 
 使用 `'exports-only'` 时，如果入口导出了在某个公共代码块中声明的绑定，该公共代码块就会保留自己的文件；因此使用 `false` 可以让 Rolldown 内联更多代码块。React Router 框架模式使用 `'exports-only'`，该模式可与内联配合使用。
 
@@ -197,7 +203,7 @@ A 调用 `init_helper` 会初始化共享的 `count`，`inc()` 返回 `1`。B �
 
 使用 `maxSize: Infinity` 时，同样的取舍也适用于由 A、B 和 C 共享的大型库：如果它符合内联条件，加载全部三个入口会传输该库的三份副本。运行时还会增加一个共享文件和额外的执行开销。
 
-多个文件可以包含符合 `maxSize` 的代码块的副本。如果某个代码块在第一份之外的各副本源代码总大小达到 [`maxDuplicatedSize`](/reference/TypeAlias.InlineChunksOptions#maxduplicatedsize)，Rolldown 就会将其单独保留。该限制的默认值为 50 KiB，使用 `Infinity` 可以移除该限制。代码块更少并不保证加载更快。在选择 `maxSize` 和 `maxDuplicatedSize` 之前，请比较内联与不内联时的初始加载及后续导航。
+多个文件可以包含符合 `maxSize` 的代码块的副本。如果某个代码块在第一份之外的各副本源代码总大小达到 [`maxDuplicatedSize`](/reference/TypeAlias.InlineChunksOptions#maxduplicatedsize)，Rolldown 就会将其单独保留。该限制的默认值为 50 KiB，使用 `Infinity` 可以移除该限制。内联并不保证代码块更少或加载更快。在选择 `maxSize` 和 `maxDuplicatedSize` 之前，请比较内联与不内联时的初始加载及后续导航。
 
 ## 优化
 
