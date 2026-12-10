@@ -407,9 +407,9 @@ export const value = 'a' + value;
 
 ::: warning 注意事项
 
-使用 `includeDependenciesRecursively: false` 时，分组依赖的模块可能会留在入口代码块中。从入口代码块导出非入口模块是无效的。为避免这种情况，如果没有显式设置 `preserveEntrySignatures`，Rolldown 会隐式将其设为 `'allow-extension'`。
+使用 `includeDependenciesRecursively: false` 时，分组依赖的模块可能会留在入口代码块中。如果省略 [`preserveEntrySignatures`](https://rolldown.rs/reference/InputOptions.preserveEntrySignatures)，Rolldown 会发出警告并使用 `'allow-extension'`。
 
-- [`InputOptions.preserveEntrySignatures: false | 'allow-extension'`](https://rolldown.rs/reference/InputOptions.preserveEntrySignatures)
+非递归分组支持 `preserveEntrySignatures: false` 和 `'allow-extension'`。要使用 `'strict'`，请启用 [`strictExecutionOrder`](https://rolldown.rs/reference/OutputOptions.strictExecutionOrder)。对于非递归分组，Rolldown 会拒绝 `'exports-only'`。
 
 `includeDependenciesRecursively: false` 会增加生成无效输出代码的可能性。如果遇到执行顺序或循环依赖造成的问题，可以考虑启用：
 

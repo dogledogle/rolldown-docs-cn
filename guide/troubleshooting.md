@@ -76,7 +76,7 @@ ROLLDOWN_MEMORY_RECLAIM_DELAY=off npm run build
 
 Rolldown 提供了名为**插件钩子过滤器**的功能。它允许你精确指定插件钩子应该处理哪些模块，从而减少 JavaScript 与 Rust 之间的通信开销。有关过滤器内部工作原理的详细信息，请参阅 [钩子过滤器](/apis/plugin-api/hook-filters) 页面。
 
-[构建报告](/in-depth/build-report#files) 的 `timing.md` 文件会列出没有做任何工作的钩子。这些钩子最适合优先添加过滤器。
+[构建报告](/in-depth/build-report#files) 的 `timing.md` 文件会列出在大多数调用中没有返回任何内容的钩子。在你确认这些钩子在这些调用中没有做其他事情之后，它们最适合优先添加过滤器。
 
 如果你是插件使用者，而所使用的插件没有指定钩子过滤器，可以使用 Rolldown 导出的 `withFilter` 实用函数为它添加过滤器。
 
