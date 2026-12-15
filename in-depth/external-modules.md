@@ -64,7 +64,7 @@ Rolldown 的内置解析器尝试在磁盘上查找模块。
 
   2. **渲染时输出**：绝对的已解析模块 ID 可能会从输出代码块所在位置转换回相对路径（例如 `'/project/src/utils.js'` → `'./utils.js'`）。是否转换取决于 `makeAbsoluteExternalsRelative` 的值，以及原始导入说明符是否为相对路径。
 
-插件覆盖值（`external: "relative"` / `"absolute"`）会完全跳过这套逻辑。各个值如何控制此行为及相关示例，请参阅 [`makeAbsoluteExternalsRelative` 参考](https://rolldown.rs/reference/InputOptions.makeAbsoluteExternalsRelative)。
+`resolveId` 钩子可以通过返回 `external: "absolute"` 或 `"relative"` 覆盖单个 ID 的处理方式。使用 `"absolute"` 时，Rolldown 会原样保留绝对 ID。使用 `"relative"` 时，Rolldown 始终使用与 [`makeAbsoluteExternalsRelative: true`](https://rolldown.rs/reference/InputOptions.makeAbsoluteExternalsRelative#true) 相同的规则将其转换为相对路径：基准目录是所有入口点的公共父目录，并根据代码块所在的子目录进行调整，同时不考虑 `output.dir` 和 `output.file`。
 
 ## 特殊情况
 
