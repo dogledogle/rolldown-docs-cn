@@ -423,3 +423,49 @@ export const value = 'a' + value;
 
 - 如果单个模块大于 `maxSize`，生成的代码块就会超出限制。Rolldown 目前不支持将单个模块拆分到多个代码块中。
 - Rolldown 会优先考虑 `minSize` 配置。如果拆分一个大代码块会使新代码块低于 `minSize` 阈值，Rolldown 会保留原代码块，不进行拆分，以免生成过小的文件。
+
+### 为什么分组内的顶层 `await import()` 永远不会完成？ {#why-does-a-top-level-await-import-inside-a-group-never-finish}
+
+当一个分组中的模块包含顶层 `await import()` 时，可能会发生循环等待。
+如果动态导入的模块位于分组之外，却需要该分组代码块中的代码，就会出现这种情况。
+这两个代码块互相等待，导致程序永远无法结束。
+
+例如：
+
+```js
+// main.js
+import { dep } from './dep.js';
+const { lazy } = await import('./lazy.js');
+console.log('main', dep.name, lazy);
+
+// dep.js
+export const dep = { name: 'dep' };
+
+// lazy.js
+import { dep } from './dep.js';
+export const lazy = 'lazy:' + dep.name;
+```
+
+使用以下分组配置：
+
+```js [rolldown.config.js]
+export default {
+  input: 'main.js',
+  output: {
+    format: 'esm',
+    codeSplitting: {
+      groups: [{ name: 'app', test: /main\.js|dep\.js/ }],
+    },
+  },
+};
+```
+
+Rolldown 会把 `main.js` 和 `dep.js` 放入 `app` 代码块，而 `lazy.js` 会留在自己的代码块中。
+由于 `lazy.js` 需要 `dep`，它所在的代码块会静态导入 `app` 代码块。
+运行时，`app` 代码块会在其顶层的 `await import()` 处暂停。
+与此同时，`lazy` 代码块会等待 `app` 代码块完成求值。
+两个代码块都无法完成。
+在 Node.js 中，进程会以退出码 13 退出，并输出 `Detected unsettled top-level await`。
+
+设置 [`strictExecutionOrder: true`](https://rolldown.rs/reference/OutputOptions.strictExecutionOrder) 可以解决此问题。
+启用 `strictExecutionOrder: true` 后，分组代码块会在动态导入运行前完成求值，因此两个代码块都能完成。
