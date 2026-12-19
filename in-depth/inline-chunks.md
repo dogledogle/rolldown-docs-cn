@@ -55,7 +55,7 @@ export default defineConfig({
 
 如果将这两个名称都设置为对象，Rolldown 会使用整个 `inlineChunks` 对象，并输出以下警告。
 
-> `output.codeSplitting.experimentalInlineCommonChunks` 已被忽略，因为已设置 `output.codeSplitting.inlineChunks`。
+> `output.codeSplitting.experimentalInlineCommonChunks` 选项已被忽略，因为已设置 `output.codeSplitting.inlineChunks`。
 
 如果设置了旧选项并将 `inlineChunks` 保留为 `undefined`，Rolldown 会使用旧对象，并输出以下警告。
 

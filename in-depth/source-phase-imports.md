@@ -25,7 +25,7 @@ Rolldown 支持以下源阶段导入：
 
 | 值               | 输出                                                                                     | 适用场景                                                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `preserve`       | `import source addModule from './assets/add-[hash].wasm'`                                | 原生支持源阶段导入的运行时，例如较新的 Node.js 版本和 Cloudflare Workers                                    |
+| `preserve`       | `import source addModule from './assets/add-[hash].wasm'`                                | 原生支持源阶段导入的运行时，例如较新的 Node.js 版本和 Cloudflare Workers（`import.source()` 要求兼容性日期为 `2026-11-17` 或更晚） |
 | `default-import` | `import addModule from './assets/add-[hash].wasm'`                                       | 仅支持以默认导入方式加载 `.wasm` 文件的运行时和工具                                                         |
 | `fetch`          | `fetch(url)`（使用 `WebAssembly.compileStreaming`，必要时回退到 `WebAssembly.compile`）  | 浏览器                                                                                                      |
 | `fs`             | `new WebAssembly.Module(readFileSync(url), compileOptions)` with `node:fs`               | 不具备原生支持的 Node.js 版本                                                                               |
