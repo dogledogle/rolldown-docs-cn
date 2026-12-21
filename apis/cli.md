@@ -186,6 +186,12 @@ import { data } from '../data-loading/cli-help.data'
 在监听模式下，Rolldown 命令行界面会把 `ROLLDOWN_WATCH` 和 `ROLLUP_WATCH` 环境变量设置为 `true`，其他进程可以读取这些变量。插件应该改为检查 [`this.meta.watchMode`](https://rolldown.rs/reference/Interface.PluginContextMeta#watchmode)，它不依赖命令行界面。
 :::
 
+### `--silent`
+
+不向控制台输出警告、日志或构建摘要，包括监听模式的状态消息。错误仍会输出；当打包产物写入标准输出时，其内容也会照常输出。
+
+如果配置文件中包含 [`onLog`](https://rolldown.rs/reference/InputOptions.onLog) 或 [`onwarn`](https://rolldown.rs/reference/InputOptions.onwarn) 处理函数，这些处理函数仍会被调用。插件中的 [`onLog`](https://rolldown.rs/reference/Interface.Plugin#onlog) 钩子也会被调用。若要一并阻止这些调用，请另外设置 [`logLevel`](https://rolldown.rs/reference/InputOptions.logLevel)，或传入 `--logLevel silent`。
+
 ### `--environment <values>`
 
 通过 `process.env` 向配置文件传递额外设置。
