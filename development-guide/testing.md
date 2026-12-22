@@ -192,7 +192,7 @@ Rolldown 使用 [Vitest](https://vitest.dev/) 测试 Node.js 侧的代码。
 just test-node-rolldown test-file-name
 ```
 
-例如，要运行 `fixture.test.ts` 中的测试，可以使用 `just test-node-rolldown fixture`。
+例如，要运行 `fixtures.test.ts` 中的测试，可以使用 `just test-node-rolldown fixture`。
 
 ### 提示
 
@@ -204,7 +204,7 @@ just test-node-rolldown test-file-name
 just test-node-rolldown -t test-name
 ```
 
-`fixture.test.ts` 中的测试名称由其文件夹名称定义。`tests/fixtures/resolve/alias` 对应的测试名称为 `resolve/alias`。
+`fixtures.test.ts` 中的测试名称由其文件夹名称定义。`tests/fixtures/resolve/alias` 对应的测试名称为 `resolve/alias`。
 
 要运行 `tests/fixtures/resolve/alias` 测试，可以使用 `just test-node-rolldown -t resolve/alias`。
 
