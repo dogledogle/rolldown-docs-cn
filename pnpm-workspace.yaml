@@ -8,6 +8,14 @@ allowBuilds:
   vue-demi: true
   workerd: true
 
+minimumReleaseAgeExclude:
+  - '@void/deploy-cloudflare@1.19.1'
+  - '@void/deploy-core@1.19.1'
+  - '@void/edge@1.19.1'
+  - '@void/isr@1.19.1'
+  - '@void/platform@1.19.1'
+  - void@1.19.1
+
 # Kept for pnpm 10. pnpm 11 reads `allowBuilds` instead.
 onlyBuiltDependencies:
   - better-sqlite3
