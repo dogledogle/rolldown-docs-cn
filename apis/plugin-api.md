@@ -121,7 +121,7 @@ async: color="#ff7e17", dark$color="#cc5f1a", penwidth=1
 watchChange(https://rolldown.rs/reference/Interface.Plugin#watchchange): parallel, async
 closeWatcher(https://rolldown.rs/reference/Interface.Plugin#closewatcher): parallel, async
 options(https://rolldown.rs/reference/Interface.Plugin#options): sequential, async
-outputOptions(https://rolldown.rs/reference/Interface.Plugin#outputoptions): sequential, async
+outputOptions(https://rolldown.rs/reference/Interface.Plugin#outputoptions): sequential, sync
 buildStart(https://rolldown.rs/reference/Interface.Plugin#buildstart): parallel, async
 resolveId(https://rolldown.rs/reference/Interface.Plugin#resolveid): first, async
 load(https://rolldown.rs/reference/Interface.Plugin#load): first, async
@@ -168,6 +168,8 @@ resolveDynamicImport -> resolveId: unresolved
 
 此外，[`closeBundle`](https://rolldown.rs/reference/Interface.Plugin#closebundle) 可以作为最后一个钩子被调用，但用户需要手动调用 [`bundle.close()`](https://rolldown.rs/reference/Interface.RolldownBuild#close) 才能触发。CLI 始终会确保执行此操作。
 
+`renderBundle` 会在所有代码块的 `renderChunk` 都完成后，针对每个输出运行一次。
+
 ```dot+hooks-graph
 # config
 margin=150,0
@@ -183,34 +185,35 @@ async: color="#ff7e17", dark$color="#cc5f1a", penwidth=1
 !invisible: label="", shape=circle, fixedsize=true, width=0.2, height=0.2, style=filled, fillcolor="#ffffff"
 
 # nodes
-renderStart(https://rolldown.rs/reference/Interface.Plugin#renderstart): parallel, sync
+renderStart(https://rolldown.rs/reference/Interface.Plugin#renderstart): parallel, async
 resolveFileUrl(https://rolldown.rs/reference/Interface.Plugin#resolvefileurl): first, sync
-banner(https://rolldown.rs/reference/Interface.Plugin#banner): sequential, sync
-footer(https://rolldown.rs/reference/Interface.Plugin#footer): sequential, sync
-intro(https://rolldown.rs/reference/Interface.Plugin#intro): sequential, sync
-outro(https://rolldown.rs/reference/Interface.Plugin#outro): sequential, sync
-renderChunk(https://rolldown.rs/reference/Interface.Plugin#renderchunk): sequential, sync
+banner(https://rolldown.rs/reference/Interface.Plugin#banner): sequential, async
+footer(https://rolldown.rs/reference/Interface.Plugin#footer): sequential, async
+intro(https://rolldown.rs/reference/Interface.Plugin#intro): sequential, async
+outro(https://rolldown.rs/reference/Interface.Plugin#outro): sequential, async
+renderChunk(https://rolldown.rs/reference/Interface.Plugin#renderchunk): sequential, async
+renderBundle(https://rolldown.rs/reference/Interface.Plugin#renderbundle): sequential, async
 minify: internal
-postBanner: option, sync
-postFooter: option, sync
-augmentChunkHash(https://rolldown.rs/reference/Interface.Plugin#augmentchunkhash): sequential, async
-generateBundle(https://rolldown.rs/reference/Interface.Plugin#generatebundle): sequential, sync
-writeBundle(https://rolldown.rs/reference/Interface.Plugin#writebundle): parallel, sync
+postBanner: option, async
+postFooter: option, async
+augmentChunkHash(https://rolldown.rs/reference/Interface.Plugin#augmentchunkhash): sequential, sync
+generateBundle(https://rolldown.rs/reference/Interface.Plugin#generatebundle): sequential, async
+writeBundle(https://rolldown.rs/reference/Interface.Plugin#writebundle): parallel, async
 renderError(https://rolldown.rs/reference/Interface.Plugin#rendererror): parallel, async
-closeBundle(https://rolldown.rs/reference/Interface.Plugin#closebundle): parallel, sync
+closeBundle(https://rolldown.rs/reference/Interface.Plugin#closebundle): parallel, async
 beforeImportMeta: invisible
 beforeAddons: invisible
 afterAddons: invisible
 
 # groups
-generateChunks: beforeAddons, banner, footer, intro, outro, afterAddons
+Render each chunk: beforeAddons, banner, footer, intro, outro, afterAddons, renderChunk
+Finalize each chunk: minify, augmentChunkHash, postBanner, postFooter
 
 # edges
-renderStart -> beforeImportMeta: each chunk
-beforeImportMeta -> resolveFileUrl: each import.meta.ROLLDOWN_FILE_URL_*
+renderStart -> beforeImportMeta
+beforeImportMeta -> resolveFileUrl: per file URL reference
 resolveFileUrl -> beforeImportMeta
 beforeImportMeta -> beforeAddons
-augmentChunkHash -> generateBundle
 generateBundle -> writeBundle
 writeBundle .-> closeBundle
 beforeAddons -> banner
@@ -221,14 +224,14 @@ banner -> afterAddons
 footer -> afterAddons
 intro -> afterAddons
 outro -> afterAddons
-afterAddons .-> beforeImportMeta: next chunk, constraint=false
-afterAddons -> renderChunk: each chunk
-renderChunk -> minify
-minify -> postBanner
-minify -> postFooter
-postBanner -> augmentChunkHash
-postFooter -> augmentChunkHash
-augmentChunkHash .-> renderChunk: next chunk, constraint=false
+afterAddons -> renderChunk
+renderChunk -> renderBundle: after all chunks
+renderBundle -> minify
+minify -> augmentChunkHash
+augmentChunkHash -> postBanner
+augmentChunkHash -> postFooter
+postBanner -> generateBundle
+postFooter -> generateBundle
 renderError .-> closeBundle
 ```
 
