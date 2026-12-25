@@ -48,6 +48,8 @@ export default defineConfig((commandLineArgs) => {
 });
 ```
 
+你自定义的参数也会一并传入。请让其名称以 `config` 开头，例如 `--configDebug`，这样 Rolldown 就不会对无法识别的选项发出警告。
+
 ### 配置加载器
 
 默认情况下，Rolldown 会先使用自身打包配置文件，再进行加载（`configLoader: 'bundle'`）。这种方式适用于所有受支持的运行时，包括 TypeScript 配置。
