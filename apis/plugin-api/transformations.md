@@ -24,6 +24,58 @@ return {
 };
 ```
 
+## 修改 AST
+
+如需修改 AST 并将其转回代码，请使用 [`esrap`](https://npmx.dev/package/esrap) 之类的 AST 打印器。Rolldown 本身不包含这类工具。
+
+例如，以下插件会从 `.ts` 和 `.tsx` 文件中移除 `debugger` 语句：
+
+```js
+import { print } from 'esrap';
+import tsx from 'esrap/languages/tsx';
+import { walk } from 'oxc-walker';
+import { parseSync } from 'rolldown/utils';
+
+export default function removeDebugger() {
+  return {
+    name: 'remove-debugger',
+    transform: {
+      filter: { id: /\.tsx?$/, code: 'debugger' },
+      handler(code, id) {
+        // 与 `this.parse` 不同，`parseSync` 还会返回注释。
+        const { program, comments, errors } = parseSync(id, code);
+        // 保持代码原样，以便 Rolldown 报告语法错误。
+        if (errors.length > 0) return;
+
+        // AST 只包含偏移量。esrap 需要行号和列号来处理注释和 source map。
+        const lines = code.split('\n');
+        const positions = lines.flatMap((text, i) =>
+          Array.from({ length: text.length + 1 }, (_, column) => ({ line: i + 1, column })),
+        );
+
+        walk(program, {
+          enter(node) {
+            const loc = { start: positions[node.start], end: positions[node.end] };
+            Object.assign(node, { loc });
+            if (node.type === 'DebuggerStatement') {
+              this.replace({ ...node, type: 'EmptyStatement' });
+            }
+          },
+        });
+
+        const commentsWithLoc = comments.map((comment) => ({
+          ...comment,
+          loc: { start: positions[comment.start], end: positions[comment.end] },
+        }));
+        return print(program, tsx({ comments: commentsWithLoc }));
+      },
+    },
+  };
+}
+```
+
+`esrap` 不会输出 `#!` 行，因此此示例会将其移除。
+
 ## 转换代码块
 
 可以使用 [`renderChunk`](https://rolldown.rs/reference/Interface.Plugin#renderchunk) 转换代码块。如果返回所应用转换的 sourcemap，Rolldown 会将该映射与之前的转换组合起来，并根据选项重新构建 `x_google_ignoreList` 字段：
